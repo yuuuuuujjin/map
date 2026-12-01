@@ -34,6 +34,7 @@
 <div id="bar">
   <select id="sido"></select>
   <select id="gu"></select>
+  <button id="here" type="button">📍 내 위치</button>
   <span id="count"></span>
 </div>
 <div id="map"></div>
@@ -106,6 +107,26 @@
 
   el('sido').onchange = () => { fillGu(); draw(); };
   el('gu').onchange = draw;
+
+  const myLayer = L.featureGroup().addTo(map);
+  el('here').onclick = () => {
+    if (!navigator.geolocation) return alert('이 브라우저는 위치 기능을 지원하지 않습니다.');
+    el('here').disabled = true;
+    navigator.geolocation.getCurrentPosition(pos => {
+      const here = [pos.coords.latitude, pos.coords.longitude];
+      myLayer.clearLayers();
+      L.circle(here, { radius: pos.coords.accuracy, color: '#2563eb', weight: 1,
+                       fillOpacity: 0.1, interactive: false }).addTo(myLayer);
+      L.circleMarker(here, { radius: 9, color: '#fff', weight: 3,
+                             fillColor: '#2563eb', fillOpacity: 1 })
+        .bindPopup('현재 위치').addTo(myLayer).openPopup();
+      map.setView(here, 14);
+      el('here').disabled = false;
+    }, err => {
+      alert(err.code === 1 ? '위치 권한을 허용해 주세요.' : '현재 위치를 찾지 못했습니다.');
+      el('here').disabled = false;
+    }, { enableHighAccuracy: true, timeout: 15000 });
+  };
 
   el('form').onsubmit = async e => {
     e.preventDefault();
