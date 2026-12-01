@@ -73,14 +73,28 @@
     });
     return box;
   }
+  
+  // [M열에 들어갈 텍스트, 핀 색상]
+  const RULES = [
+    ['방문예정', '#43a047'], // 빨강
+    ['방문완료', '#43a047'], // 초록
+    ['중요', '#8e24aa']      // 보라
+  ];
+  const DEFAULT_COLOR = '#e53935'; // 빨강
 
+  function pinColor(p) {
+    const text = p.color || '';
+    const rule = RULES.find(([word]) => text.includes(word));
+    return rule ? rule[1] : DEFAULT_COLOR;
+  }
+  
   function draw() {
     const s = el('sido').value, g = el('gu').value;
     const list = places.filter(p => (!s || p.sido === s) && (!g || p.gu === g));
     layer.clearLayers();
     list.forEach(p => {
       L.circleMarker([p.lat, p.lng], {
-        radius: 8, color: '#fff', weight: 2, fillColor: colors[p.sido], fillOpacity: 0.9
+        radius: 8, color: '#fff', weight: 2, fillColor: pinColor(p), fillOpacity: 0.9
       }).bindPopup(makePopup(p)).addTo(layer);
     });
     el('count').textContent = list.length + '곳';
