@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>장소 지도</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #bar { padding: 10px; }
+  #map { flex: 1; }
+  select { padding: 6px; }
+  #login { position: fixed; inset: 0; z-index: 2000; background: #f3f4f6;
+           display: flex; align-items: center; justify-content: center; }
+  #login[hidden] { display: none; }
+  #login form { background: #fff; padding: 24px; border-radius: 10px; width: 240px; }
+  #login input, #login button { width: 100%; box-sizing: border-box; padding: 10px;
+                                margin-top: 10px; font-size: 16px; }
+  #msg { color: #c00; font-size: 14px; margin-top: 10px; min-height: 18px; }
+</style>
+</head>
+<body>
+<div id="login">
+  <form id="form">
+    <b>장소 지도</b>
+    <input id="pw" type="password" placeholder="비밀번호" required autofocus>
+    <button id="btn" type="submit">들어가기</button>
+    <div id="msg"></div>
+  </form>
+</div>
+<div id="bar">
+  <select id="sido"></select>
+  <select id="gu"></select>
+  <span id="count"></span>
+</div>
+<div id="map"></div>
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxEPqKwZeMYMNh6KR9jYDWO7VgDqCjaEnPW0sMQT6cZIVZdW2IXlfX0agaakEZyX2nw/exec';
+
+  const el = id => document.getElementById(id);
+  const map = L.map('map').setView([36.3, 127.8], 7);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, referrerPolicy: 'origin',
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+  const layer = L.featureGroup().addTo(map);
+  let places = [], colors = {};
+
+  function fill(select, label, values) {
+    select.replaceChildren(new Option(label, ''));
+    [...new Set(values)].filter(Boolean).sort().forEach(v => select.add(new Option(v, v)));
+  }
+
+  function fillGu() {
+    const s = el('sido').value;
+    fill(el('gu'), '전체 시군구', s ? places.filter(p => p.sido === s).map(p => p.gu) : []);
+  }
+
+  function makePopup(p) {
+    const box = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = p.name;
+    box.append(b, document.createElement('br'), p.addr);
+    p.info.forEach(x => {
+      const line = document.createElement('div');
+      line.style.whiteSpace = 'pre-line';
+      line.textContent = x.title ? x.title + ': ' + x.value : x.value;
+      box.append(line);
+    });
+    return box;
+  }
+
+  function draw() {
+    const s = el('sido').value, g = el('gu').value;
+    const list = places.filter(p => (!s || p.sido === s) && (!g || p.gu === g));
+    layer.clearLayers();
+    list.forEach(p => {
+      L.circleMarker([p.lat, p.lng], {
+        radius: 8, color: '#fff', weight: 2, fillColor: colors[p.sido], fillOpacity: 0.9
+      }).bindPopup(makePopup(p)).addTo(layer);
+    });
+    el('count').textContent = list.length + '곳';
+    if (list.length) map.fitBounds(layer.getBounds(), { maxZoom: 14, padding: [30, 30] });
+  }
+
+  function showMap(data) {
+    places = data;
+    const names = [...new Set(data.map(p => p.sido))].sort();
+    names.forEach((n, i) => colors[n] = `hsl(${i * 360 / names.length}, 70%, 45%)`);
+    fill(el('sido'), '전체 시도', names);
+    fillGu();
+    el('login').hidden = true;
+    map.invalidateSize();
+    draw();
+  }
+
+  function loginFailed(text) {
+    el('msg').textContent = text;
+    el('btn').disabled = false;
+    el('pw').value = '';
+    el('pw').focus();
+  }
+
+  el('sido').onchange = () => { fillGu(); draw(); };
+  el('gu').onchange = draw;
+
+  el('form').onsubmit = async e => {
+    e.preventDefault();
+    el('btn').disabled = true;
+    el('msg').textContent = '확인 중...';
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        credentials: 'omit', // 구글 로그인 정보를 보내지 않음
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ password: el('pw').value })
+      });
+      const r = await res.json();
+      if (r.ok) showMap(r.places);
+      else loginFailed(r.message);
+    } catch (err) {
+      loginFailed('연결 오류: ' + err.message);
+    }
+  };
+</script>
+</body>
+</html>
