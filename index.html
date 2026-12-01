@@ -12,7 +12,8 @@
   body { display: flex; flex-direction: column; }
   #bar { padding: 10px; }
   #map { flex: 1; }
-  select { padding: 6px; }
+  select, #here { padding: 6px; }
+  .link { display: inline-block; margin-top: 8px; font-weight: bold; }
   #login { position: fixed; inset: 0; z-index: 2000; background: #f3f4f6;
            display: flex; align-items: center; justify-content: center; }
   #login[hidden] { display: none; }
@@ -41,6 +42,14 @@
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbxEPqKwZeMYMNh6KR9jYDWO7VgDqCjaEnPW0sMQT6cZIVZdW2IXlfX0agaakEZyX2nw/exec';
 
+  // M열 텍스트: 핀 색상
+  const RULES = {
+    '방문예정': '#e53935', // 빨강
+    '방문완료': '#43a047', // 초록
+    '중요': '#8e24aa'      // 보라
+  };
+  const DEFAULT_COLOR = '#e53935'; // 빨강
+
   const el = id => document.getElementById(id);
   const map = L.map('map').setView([36.3, 127.8], 7);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -48,7 +57,13 @@
     attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
   const layer = L.featureGroup().addTo(map);
-  let places = [], colors = {};
+  const myLayer = L.featureGroup().addTo(map);
+  let places = [];
+
+  function pinColor(p) {
+    const text = (p.color || '').replace(/\s/g, ''); // 띄어쓰기 무시
+    return RULES[text] || DEFAULT_COLOR;
+  }
 
   function fill(select, label, values) {
     select.replaceChildren(new Option(label, ''));
@@ -67,27 +82,22 @@
     box.append(b, document.createElement('br'), p.addr);
     p.info.forEach(x => {
       const line = document.createElement('div');
-      line.style.whiteSpace = 'pre-line';
+      line.style.whiteSpace = 'pre-line'; // 셀 안 줄바꿈 유지
       line.textContent = x.title ? x.title + ': ' + x.value : x.value;
       box.append(line);
     });
+    if (/^https?:\/\//i.test(p.link || '')) {
+      const a = document.createElement('a');
+      a.className = 'link';
+      a.href = p.link;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = '🔗 링크 열기';
+      box.append(a);
+    }
     return box;
   }
-  
-  // [M열에 들어갈 텍스트, 핀 색상]
-  const RULES = [
-    ['방문예정', '#e53935'], // 빨강
-    ['방문완료', '#43a047'], // 초록
-    ['중요', '#8e24aa']      // 보라
-  ];
-  const DEFAULT_COLOR = '#e53935'; // 빨강
 
-  function pinColor(p) {
-    const text = p.color || '';
-    const rule = RULES.find(([word]) => text.includes(word));
-    return rule ? rule[1] : DEFAULT_COLOR;
-  }
-  
   function draw() {
     const s = el('sido').value, g = el('gu').value;
     const list = places.filter(p => (!s || p.sido === s) && (!g || p.gu === g));
@@ -103,9 +113,7 @@
 
   function showMap(data) {
     places = data;
-    const names = [...new Set(data.map(p => p.sido))].sort();
-    names.forEach((n, i) => colors[n] = `hsl(${i * 360 / names.length}, 70%, 45%)`);
-    fill(el('sido'), '전체 시도', names);
+    fill(el('sido'), '전체 시도', data.map(p => p.sido));
     fillGu();
     el('login').hidden = true;
     map.invalidateSize();
@@ -122,7 +130,6 @@
   el('sido').onchange = () => { fillGu(); draw(); };
   el('gu').onchange = draw;
 
-  const myLayer = L.featureGroup().addTo(map);
   el('here').onclick = () => {
     if (!navigator.geolocation) return alert('이 브라우저는 위치 기능을 지원하지 않습니다.');
     el('here').disabled = true;
