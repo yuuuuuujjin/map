@@ -105,7 +105,7 @@
     list.forEach(p => {
       L.circleMarker([p.lat, p.lng], {
         radius: 8, color: '#fff', weight: 2, fillColor: pinColor(p), fillOpacity: 0.9
-      }).bindPopup(makePopup(p)).addTo(layer);
+      }).bindPopup(makePopup(p), { minWidth: 240, maxWidth: Math.min(360, window.innerWidth - 60) }).addTo(layer);
     });
     el('count').textContent = list.length + '곳';
     if (list.length) map.fitBounds(layer.getBounds(), { maxZoom: 14, padding: [30, 30] });
